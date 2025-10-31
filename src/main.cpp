@@ -8,8 +8,9 @@ const char* WIFI_PASS = "6220M@cSelection";
 const char* URL = "/stream";
 const auto RESOLUTION = esp32cam::Resolution::find(400, 100);
 const int FRAMERATE = 15;
+constexpr int SERVER_PORT = 3000;
 
-WebServer server(80);
+WebServer server(SERVER_PORT);
 
 void handleStream() {
   static char head[128];
@@ -79,8 +80,8 @@ void initWifi() {
   // Print IP address explicitly
   Serial.print("Connected, IP: ");
   Serial.println(WiFi.localIP());          // prints plain IP
-  Serial.printf("Stream at: http://%s%s\n",
-                WiFi.localIP().toString().c_str(), URL); // existing URL print
+  Serial.printf("Stream at: http://%s:%d%s\n",
+                WiFi.localIP().toString().c_str(), SERVER_PORT, URL); // include port
 }
 
 void initServer() {
