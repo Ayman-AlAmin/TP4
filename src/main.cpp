@@ -20,18 +20,52 @@ void handleStream() {
                      "Content-Type: multipart/x-mixed-replace; "
                      "boundary=frame\r\n\r\n");
 
+  // stats
+  static unsigned long frames_sent = 0;
+  static unsigned long total_send_us = 0;
+
   while (client.connected()) {
+    unsigned long t_start = micros();               // start timestamp
+
     auto frame = esp32cam::capture();
     if (frame) {
+      unsigned long t_captured = micros();          // after capture
+
       sprintf(head,
               "--frame\r\n"
               "Content-Type: image/jpeg\r\n"
               "Content-Length: %ul\r\n\r\n",
               frame->size());
       client.write(head, strlen(head));
+
+      // write frame and trailing CRLF, measure time to send
       frame->writeTo(client);
       client.write("\r\n");
+
+      unsigned long t_sent = micros();              // after send
+
+      unsigned long capture_us = t_captured - t_start;
+      unsigned long send_us = t_sent - t_captured;
+      unsigned long total_us = t_sent - t_start;
+
+      // accumulate stats
+      frames_sent++;
+      total_send_us += total_us;
+
+      float total_ms = total_us / 1000.0f;
+      float send_ms = send_us / 1000.0f;
+      float capture_ms = capture_us / 1000.0f;
+      float avg_ms = (frames_sent > 0) ? (total_send_us / (frames_sent * 1000.0f)) : 0.0f;
+      float kb = frame->size() / 1024.0f;
+      float throughput_kbps = (send_ms > 0.0f) ? (kb / (send_ms / 1000.0f)) : 0.0f;
+
+      Serial.printf("Frame %lu: size=%.1fKB capture=%.2fms send=%.2fms total=%.2fms avg=%.2fms thr=%.0fKB/s\n",
+                    frames_sent, kb, capture_ms, send_ms, total_ms, avg_ms, throughput_kbps);
+
       delay(1000 / FRAMERATE);
+    } else {
+      // no frame: small delay to avoid busy loop
+      delay(10);
     }
   }
 }
